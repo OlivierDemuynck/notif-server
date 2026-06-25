@@ -1,22 +1,23 @@
 const express = require("express");
 const cron = require("node-cron");
-const admin = require("firebase-admin");
+const { initializeApp, cert } = require("firebase-admin/app");
+const { getMessaging } = require("firebase-admin/messaging");
+const { getFirestore } = require("firebase-admin/firestore");
 
-// Initialisation Firebase depuis les variables d'environnement Render
-admin.initializeApp({
-  credential: admin.credential.cert({
+// Initialisation Firebase
+initializeApp({
+  credential: cert({
     projectId: process.env.FIREBASE_PROJECT_ID,
     clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
     privateKey: process.env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, '\n')
   })
 });
 
-const db = admin.firestore();
+const db = getFirestore();
 const app = express();
 
 async function sendNotif() {
   try {
-    // Lit le token de Julie depuis Firestore
     const doc = await db.collection('users').doc('julie').get();
     if (!doc.exists || !doc.data().token) {
       console.log('❌ Pas de token trouvé dans Firestore');
@@ -24,7 +25,6 @@ async function sendNotif() {
     }
 
     const token = doc.data().token;
-
     const message = {
       notification: {
         title: "Mon cœur 💊",
@@ -33,29 +33,21 @@ async function sendNotif() {
       token
     };
 
-    const res = await admin.messaging().send(message);
+    const res = await getMessaging().send(message);
     console.log('✅ Notif envoyée :', res);
   } catch (err) {
-    console.error('❌ Erreur envoi notif :', err);
+    console.error('❌ Erreur :', err);
   }
 }
 
-// ⏰ 21h heure française = 19h UTC
-cron.schedule("0 19 * * *", () => {
+// 21h heure française
+cron.schedule("0 21 * * *", () => {
   console.log("⏰ Cron 21h déclenché");
   sendNotif();
 }, { timezone: "Europe/Paris" });
 
-// Route santé
-app.get("/", (req, res) => {
-  res.send("✅ Serveur actif — rappel Julie en place");
-});
-
-// Route test manuel (pour vérifier que ça marche)
-app.get("/test", (req, res) => {
-  sendNotif();
-  res.send("✅ Notif test envoyée !");
-});
+app.get("/", (req, res) => res.send("✅ Serveur actif"));
+app.get("/test", (req, res) => { sendNotif(); res.send("✅ Notif test envoyée !"); });
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => console.log(`🚀 Serveur démarré sur le port ${PORT}`));
