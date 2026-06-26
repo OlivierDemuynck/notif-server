@@ -2,9 +2,7 @@ const express = require("express");
 const cron = require("node-cron");
 const { initializeApp, cert } = require("firebase-admin/app");
 const { getMessaging } = require("firebase-admin/messaging");
-const { getFirestore } = require("firebase-admin/firestore");
 
-// Initialisation Firebase
 initializeApp({
   credential: cert({
     projectId: process.env.FIREBASE_PROJECT_ID,
@@ -13,30 +11,23 @@ initializeApp({
   })
 });
 
-const db = getFirestore();
 const app = express();
 
 async function sendNotif() {
   try {
-    const doc = await db.collection('users').doc('julie').get();
-    if (!doc.exists || !doc.data().token) {
-      console.log('❌ Pas de token trouvé dans Firestore');
-      return;
-    }
+    const token = process.env.FCM_TOKEN;
+    if (!token) { console.log('❌ Pas de FCM_TOKEN'); return; }
 
-    const token = doc.data().token;
-    const message = {
+    const res = await getMessaging().send({
       notification: {
         title: "Mon cœur 💊",
         body: "C'est l'heure de ta pilule, ma reine ❤️"
       },
       token
-    };
-
-    const res = await getMessaging().send(message);
+    });
     console.log('✅ Notif envoyée :', res);
   } catch (err) {
-    console.error('❌ Erreur :', err);
+    console.error('❌ Erreur :', err.message);
   }
 }
 
