@@ -20,8 +20,8 @@ async function sendNotif() {
 
     const res = await getMessaging().send({
       notification: {
-        title: "Mon cœur 💊",
-        body: "C'est l'heure de ta pilule, ma reine ❤️"
+        title: "C'est l'heure !",
+        body: "Pense à ta pilule mon cœur, je t'aime ❤️"
       },
       token
     });
